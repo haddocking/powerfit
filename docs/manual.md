@@ -24,7 +24,10 @@ The default is the whole structure.
 **Laplace pre-filter (-nl, --no-laplace)**: Usage of the Laplace pre-filter to filter 
 the density data. Can be combined with the core-weighted local cross-correlation. 
 In the default this is turned on and can be disabled by selecting *Disable Laplace 
-pre-filter* in the webserver or using the `-nl` flag on the command line. 
+pre-filter* in the webserver or using the `-nl` flag on the command line.  
+**NOTE:** Laplace-filtered CC values are lower than unfitered CC values and
+should therefore not be compared. It is best to judge fits by their ranking and
+rel-z score rather than absolute CC.
 
 **Core-weighted local cross-correlation (-ncw, --no-core-weighted):** Usage of a 
 core-weighted local cross-correlation score. It can be combined with the Laplace 
