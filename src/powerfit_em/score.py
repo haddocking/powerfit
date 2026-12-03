@@ -277,15 +277,24 @@ def make_parser():
     # Replace the shared flags: off by default and hidden from help, but still accepted.
     parser.add_argument("-nl", "--no-laplace", dest="no_laplace", action="store_true", default=True, help=SUPPRESS)
     parser.add_argument(
-        "-nr", "--no-resampling", dest="no_resampling", action="store_true", default=True, help=SUPPRESS,
-        )
+        "-nr", "--no-resampling", dest="no_resampling", action="store_true", default=True, help=SUPPRESS
+    )
     parser.add_argument(
-        "-l", "--laplace", dest="no_laplace", action="store_false", default=SUPPRESS, help="Apply the Laplace pre-filter.",
-        )
+        "-l",
+        "--laplace",
+        dest="no_laplace",
+        action="store_false",
+        default=SUPPRESS,
+        help="Apply the Laplace pre-filter.",
+    )
     parser.add_argument(
-        "-r", "--resample", dest="no_resampling", action="store_false", default=SUPPRESS, 
+        "-r",
+        "--resample",
+        dest="no_resampling",
+        action="store_false",
+        default=SUPPRESS,
         help="Resample the density map according to the resampling rate.",
-        )
+    )
     parser.add_argument("-c", "--chain", help="Chain IDs to score, separated by commas; default is all chains.")
     parser.add_argument(
         "--out", type=Path, help="Write the score CSV to this file; default is stdout. Use - for stdout."

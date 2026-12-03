@@ -85,7 +85,9 @@ def test_setup_target_laplace_filters_density(tmp_path: Path):
     target.tofile(target_file)
 
     with target_file.open("rb") as stream:
-        prepared = setup_target_with_laplace(target_volume=stream, resolution=8,laplace=True, no_resampling=True, no_trimming=True)
+        prepared = setup_target_with_laplace(
+            target_volume=stream, resolution=8, laplace=True, no_resampling=True, no_trimming=True
+        )
 
     np.testing.assert_array_equal(prepared.array, [[[-6, 1, 0]]])
 
