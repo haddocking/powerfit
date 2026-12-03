@@ -3,7 +3,7 @@
 import csv
 import logging
 import sys
-from argparse import ArgumentDefaultsHelpFormatter, ArgumentParser, FileType, RawDescriptionHelpFormatter
+from argparse import SUPPRESS, ArgumentDefaultsHelpFormatter, ArgumentParser, FileType, RawDescriptionHelpFormatter
 from contextlib import nullcontext
 from pathlib import Path
 from typing import BinaryIO
@@ -22,11 +22,11 @@ logger = logging.getLogger(__name__)
 def setup_target_with_laplace(
     target_volume: BinaryIO,
     resolution: float,
-    no_resampling: bool = False,
+    no_resampling: bool = True,
     resampling_rate: float = 2,
     no_trimming: bool = False,
     trimming_cutoff: float | None = None,
-    laplace: bool = True,
+    laplace: bool = False,
 ) -> Volume:
     """Load and preprocess a target, optionally applying Laplace filtering once.
 
@@ -36,11 +36,14 @@ def setup_target_with_laplace(
     Args:
         target_volume: Open density map file accepted by setup_target.
         resolution: Map resolution in angstrom.
-        no_resampling: Whether to skip resampling.
-        resampling_rate: Number of samples per resolution element.
+        no_resampling: Whether to skip resampling. Defaults to True.
+        resampling_rate: Resampling rate relative to Nyquist; the default of 2 gives
+            4 samples per resolution element. Used only when no_resampling is False,
+            and only if the map is sampled more finely than this rate.
         no_trimming: Whether to skip trimming.
         trimming_cutoff: Density cutoff for trimming. Defaults to 10% of the maximum.
         laplace: Whether to Laplace-filter the preprocessed target density.
+            Defaults to False.
 
     Returns:
         Preprocessed target ready for repeated scoring.
@@ -66,6 +69,9 @@ def setup_target_with_laplace(
                 scores[filename] = score_pose(
                     target=target, structure=structure, mask=mask, z_sigma=z_sigma
                 )
+
+        To match powerfit's default preprocessing instead, pass ``no_resampling=False``
+        and ``laplace=True`` here, and ``laplace=True`` to setup_structure_with_laplace.
     """
     target = setup_target(
         target_volume=target_volume,
@@ -87,7 +93,7 @@ def setup_structure_with_laplace(
     target: Volume,
     resolution: float,
     core_weighted: bool,
-    laplace: bool = True,
+    laplace: bool = False,
 ) -> tuple[Volume, Volume, float]:
     """Build a structure at its input coordinates and optionally Laplace-filter it.
 
@@ -97,8 +103,8 @@ def setup_structure_with_laplace(
         target: Preprocessed target defining the voxel lattice.
         resolution: Map resolution in angstrom.
         core_weighted: Whether to use a core-weighted mask.
-        laplace: Whether to Laplace-filter the structure density. Must match the
-            setting used in setup_target_with_laplace.
+        laplace: Whether to Laplace-filter the structure density. Defaults to False.
+            Must match the setting used in setup_target_with_laplace.
 
     Returns:
         Structure density, mask, and Fisher z standard deviation ready for score_pose.
@@ -243,16 +249,21 @@ def make_parser():
             "Score the supplied atomic coordinates against a density map, no rotations or translations are done."
         ),
         epilog=(
-            "Scores can differ from powerfit search results because powerfit rotates\n"
-            "precomputed density and mask grids, while powerfit-score rebuilds them\n"
-            "from the supplied atomic coordinates. Grid interpolation and mask\n"
-            "discretization can therefore change the score, even for an exported fit.\n"
-            "With Laplace filtering enabled, scores can also differ when the pose's\n"
-            "mask reaches a target map boundary: powerfit uses periodic target\n"
-            "filtering, while powerfit-score treats density outside the target as\n"
-            "zero. This filtering difference does not affect interior poses."
+            "Unlike powerfit, powerfit-score does not apply the Laplace pre-filter or\n"
+            "resample the density map by default. Use -l/--laplace and -r/--resample\n"
+            "to match powerfit's default preprocessing.\n"
+            "\n"
+            "Even with matching settings, scores can differ from powerfit search results\n"
+            "because powerfit rotates precomputed density and mask grids, while\n"
+            "powerfit-score rebuilds them from the supplied atomic coordinates. Grid\n"
+            "interpolation and mask discretization can therefore change the score, even\n"
+            "for an exported fit. With -l/--laplace, scores can also differ when the\n"
+            "pose's mask reaches a target map boundary: powerfit uses periodic target\n"
+            "filtering, while powerfit-score treats density outside the target as zero.\n"
+            "This filtering difference does not affect interior poses."
         ),
         formatter_class=HelpFormatter,
+        conflict_handler="resolve",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("target", type=FileType("rb"), help="Input density map in CCP4 or MRC format.")
@@ -263,6 +274,27 @@ def make_parser():
         help="Structure at its current coordinates: PDB or mmCIF, optionally gzip-compressed.",
     )
     add_scoring_arguments2parser(parser)
+    # Replace the shared flags: off by default and hidden from help, but still accepted.
+    parser.add_argument("-nl", "--no-laplace", dest="no_laplace", action="store_true", default=True, help=SUPPRESS)
+    parser.add_argument(
+        "-nr", "--no-resampling", dest="no_resampling", action="store_true", default=True, help=SUPPRESS
+    )
+    parser.add_argument(
+        "-l",
+        "--laplace",
+        dest="no_laplace",
+        action="store_false",
+        default=SUPPRESS,
+        help="Apply the Laplace pre-filter.",
+    )
+    parser.add_argument(
+        "-r",
+        "--resample",
+        dest="no_resampling",
+        action="store_false",
+        default=SUPPRESS,
+        help="Resample the density map according to the resampling rate.",
+    )
     parser.add_argument("-c", "--chain", help="Chain IDs to score, separated by commas; default is all chains.")
     parser.add_argument(
         "--out", type=Path, help="Write the score CSV to this file; default is stdout. Use - for stdout."
@@ -287,10 +319,9 @@ def main(argv: list[str] | None = None):
     args = make_parser().parse_args(argv)
     logging.basicConfig(level=args.log_level, stream=sys.stderr, format="%(message)s", force=True)
     logger.info(
-        "Scoring settings: Laplace filtering=%s; resampling=%s (rate %s); trimming=%s (cutoff %s).",
+        "Scoring settings: Laplace filtering=%s; resampling=%s; trimming=%s (cutoff %s).",
         not args.no_laplace,
-        not args.no_resampling,
-        args.resampling_rate,
+        f"True (rate {args.resampling_rate})" if not args.no_resampling else False,
         not args.no_trimming,
         args.trimming_cutoff if args.trimming_cutoff is not None else "10% of maximum",
     )

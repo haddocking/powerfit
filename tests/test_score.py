@@ -85,7 +85,9 @@ def test_setup_target_laplace_filters_density(tmp_path: Path):
     target.tofile(target_file)
 
     with target_file.open("rb") as stream:
-        prepared = setup_target_with_laplace(target_volume=stream, resolution=8, no_resampling=True, no_trimming=True)
+        prepared = setup_target_with_laplace(
+            target_volume=stream, resolution=8, laplace=True, no_resampling=True, no_trimming=True
+        )
 
     np.testing.assert_array_equal(prepared.array, [[[-6, 1, 0]]])
 
@@ -243,7 +245,7 @@ def test_main_with_defaults(score_inputs: tuple[Path, Path], capsys: pytest.Capt
     target, pdb = score_inputs
     expected_csv = (
         "rank,cc,Fish-z,rel-z,x,y,z,a11,a12,a13,a21,a22,a23,a31,a32,a33\n"
-        "1,0.907,1.510,3.699,0.000,0.000,0.000,1.000,0.000,0.000,0.000,1.000,0.000,0.000,0.000,1.000\n"
+        "1,1.000,12.606,31.515,0.000,0.000,0.000,1.000,0.000,0.000,0.000,1.000,0.000,0.000,0.000,1.000\n"
     )
     root = logging.getLogger()
     handlers, level = root.handlers[:], root.level
