@@ -3,7 +3,7 @@
 import csv
 import logging
 import sys
-from argparse import ArgumentDefaultsHelpFormatter, ArgumentParser, FileType, RawDescriptionHelpFormatter
+from argparse import SUPPRESS, ArgumentDefaultsHelpFormatter, ArgumentParser, FileType, RawDescriptionHelpFormatter
 from contextlib import nullcontext
 from pathlib import Path
 from typing import BinaryIO
@@ -22,11 +22,11 @@ logger = logging.getLogger(__name__)
 def setup_target_with_laplace(
     target_volume: BinaryIO,
     resolution: float,
-    no_resampling: bool = False,
+    no_resampling: bool = True,
     resampling_rate: float = 2,
     no_trimming: bool = False,
     trimming_cutoff: float | None = None,
-    laplace: bool = True,
+    laplace: bool = False,
 ) -> Volume:
     """Load and preprocess a target, optionally applying Laplace filtering once.
 
@@ -87,7 +87,7 @@ def setup_structure_with_laplace(
     target: Volume,
     resolution: float,
     core_weighted: bool,
-    laplace: bool = True,
+    laplace: bool = False,
 ) -> tuple[Volume, Volume, float]:
     """Build a structure at its input coordinates and optionally Laplace-filter it.
 
@@ -253,6 +253,7 @@ def make_parser():
             "zero. This filtering difference does not affect interior poses."
         ),
         formatter_class=HelpFormatter,
+        conflict_handler="resolve",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("target", type=FileType("rb"), help="Input density map in CCP4 or MRC format.")
@@ -263,6 +264,11 @@ def make_parser():
         help="Structure at its current coordinates: PDB or mmCIF, optionally gzip-compressed.",
     )
     add_scoring_arguments2parser(parser)
+    # Replace the shared flags: off by default and hidden from help, but still accepted.
+    parser.add_argument("-nl", "--no-laplace", dest="no_laplace", action="store_true", default=True, help=SUPPRESS)
+    parser.add_argument("-nr", "--no-resampling", dest="no_resampling", action="store_true", default=True, help=SUPPRESS)
+    parser.add_argument("-l", "--laplace", dest="no_laplace", action="store_false", default=SUPPRESS, help="Apply the Laplace pre-filter.")
+    parser.add_argument("-r", "--resample", dest="no_resampling", action="store_false", default=SUPPRESS, help="Resample the density map.")
     parser.add_argument("-c", "--chain", help="Chain IDs to score, separated by commas; default is all chains.")
     parser.add_argument(
         "--out", type=Path, help="Write the score CSV to this file; default is stdout. Use - for stdout."
