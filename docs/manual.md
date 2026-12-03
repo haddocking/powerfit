@@ -123,6 +123,11 @@ powerfit-score target.mrc 3.7 refined_1.pdb.gz --out scores-after.csv
 
 Use the same settings for both models and compare the two rescored values.
 
+By default, `powerfit-score` does not apply the Laplace pre-filter or resample the map,
+so reported `cc` is an absolute correlation that can be compared with other tools (for example
+ChimeraX). Use `--laplace` and `--resampling` to score with the same settings as the `powerfit`
+search.
+
 ## Using the webservice
 
 Before you can submit your job on the webservice you need to upload a few files 
