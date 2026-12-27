@@ -60,6 +60,28 @@ def test_set_template_cpu(cpu_backend, nproc, scan_first):
     np.testing.assert_array_equal(fitter.rot, fresh.rot)
 
 
+@pytest.mark.parametrize("nproc", [1, 2])
+def test_powerfitter_odd_last_dimension_cpu_matches_rust(nproc: int) -> None:
+    """PowerFitter CPU backend (single- and multi-process) must match Rust on odd last dimensions."""
+    rng = np.random.default_rng(160)
+    arr = np.zeros((8, 8, 9), dtype=np.float32)
+    arr[:5, :5, :6] = rng.uniform(0.2, 1.0, size=(5, 5, 6)).astype(np.float32)
+    target = Volume(arr)
+    template = Volume(arr.copy())
+    mask = Volume(np.ones(arr.shape, dtype=np.float32))
+    rotations = np.asarray([np.eye(3), [[0, -1, 0], [1, 0, 0], [0, 0, 1]]], dtype=np.float32)
+
+    py_fitter = PowerFitter(target, rotations, template, mask, queue=None, nproc=nproc, cpu_backend="py")
+    py_fitter.scan()
+
+    rust_fitter = PowerFitter(target, rotations, template, mask, queue=None, nproc=1, cpu_backend="rust")
+    rust_fitter.scan()
+
+    assert np.any(rust_fitter.lcc > 0)
+    np.testing.assert_allclose(py_fitter.lcc, rust_fitter.lcc, atol=1e-4, rtol=1e-4)
+    np.testing.assert_array_equal(py_fitter.rot, rust_fitter.rot)
+
+
 @pytest.mark.skipif(not OPENCL_AVAILABLE, reason="OpenCL (pyopencl) not installed")
 class TestCLKernels:
     """Tests for the OpenCL kernels"""
